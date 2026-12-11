@@ -1,0 +1,16 @@
+[
+  {
+    "modid": "${mod_id}",
+    "name": "${mod_name}",
+    "description": "Modern, space-themed damage indicators and target health HUD built on UniGUI. Inspired by ToroHealth.",
+    "version": "${mod_version}",
+    "mcversion": "1.12.2",
+    "authorList": ["John"],
+    "credits": "Inspired by ToroHealth (ToroCraft, GPL-3.0). UI built with UniGUI by Sixik (LGPL-3.0).",
+    "url": "",
+    "updateUrl": "",
+    "logoFile": "",
+    "requiredMods": ["unigui"],
+    "dependencies": ["unigui"]
+  }
+]

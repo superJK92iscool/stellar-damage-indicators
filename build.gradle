@@ -1,0 +1,54 @@
+plugins {
+    id 'java'
+    id 'com.cleanroommc.cleanroomgradle'
+}
+
+group = 'dev.stellar.indicators'
+version = mod_version
+
+base {
+    archivesName = "${mod_id}-1.12.2"
+}
+
+repositories {
+    mavenCentral()
+    maven { url = 'https://maven.cleanroommc.com' }
+    // UniGUI is fetched from CurseForge through Curse Maven (https://cursemaven.com).
+    exclusiveContent {
+        forRepository {
+            maven {
+                name = 'CurseMaven'
+                url = 'https://cursemaven.com'
+            }
+        }
+        filter {
+            includeGroup 'curse.maven'
+        }
+    }
+}
+
+java {
+    // UniGUI's Cleanroom build targets Java 25, so this mod does too.
+    sourceCompatibility = JavaVersion.VERSION_25
+    targetCompatibility = JavaVersion.VERSION_25
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(25)
+    }
+}
+
+dependencies {
+    implementation cleanroom.userdev(cleanroom_version)
+    // UniGUI is a runtime dependency: players install it in the mods folder next to this mod.
+    compileOnly "curse.maven:uni-gui-${unigui_curse_project_id}:${unigui_curse_file_id}"
+}
+
+tasks.withType(JavaExec).configureEach {
+    systemProperty 'foundation.loadsall', 'true'
+}
+
+tasks.named('processResources') {
+    inputs.property 'version', mod_version
+    filesMatching('mcmod.info') {
+        expand(mod_version: mod_version, mod_id: mod_id, mod_name: mod_name)
+    }
+}
