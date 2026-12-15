@@ -1,0 +1,33 @@
+modLoader = "javafml"
+loaderVersion = "${loader_version_range}"
+license = "GPL-3.0"
+
+[[mods]]
+modId = "stellarindicators"
+version = "${version}"
+displayName = "Stellar Damage Indicators"
+authors = "superJK92iscool"
+description = '''A modern, dark-blue space themed target HUD, floating damage numbers and mob health bars, drawn with UniGUI.'''
+# Client-only: servers and other clients do not need it.
+displayTest = "IGNORE_ALL_VERSION"
+
+[[dependencies.stellarindicators]]
+modId = "forge"
+mandatory = true
+versionRange = "${loader_range}"
+ordering = "NONE"
+side = "CLIENT"
+
+[[dependencies.stellarindicators]]
+modId = "minecraft"
+mandatory = true
+versionRange = "${minecraft_range}"
+ordering = "NONE"
+side = "CLIENT"
+
+[[dependencies.stellarindicators]]
+modId = "unigui"
+mandatory = true
+versionRange = "*"
+ordering = "AFTER"
+side = "CLIENT"

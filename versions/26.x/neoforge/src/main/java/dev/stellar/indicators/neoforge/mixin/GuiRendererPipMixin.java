@@ -1,0 +1,62 @@
+package dev.stellar.indicators.neoforge.mixin;
+
+import dev.stellar.indicators.core.StellarCore;
+import net.minecraft.client.gui.render.GuiRenderer;
+import net.minecraft.client.renderer.state.gui.pip.PictureInPictureRenderState;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+
+import java.lang.reflect.Field;
+
+/**
+ * Works around a crash between UniGUI 1.7.5 and NeoForge 26.x whenever an entity is drawn in a GUI.
+ *
+ * <p>UniGUI's {@code MixinGuiRendererEntityPool} hands out its own {@code GuiEntityRenderer} for every entity
+ * after the first one in a frame. NeoForge already pools these renderers itself and expects a
+ * {@code PictureInPictureRendererPool} from the same map, so it fails with a ClassCastException. NeoForge also
+ * calls {@code preparePictureInPictureState} twice per state, so even one entity triggers it.</p>
+ *
+ * <p>Resetting UniGUI's per-frame counter before every call makes UniGUI always return NeoForge's own pool,
+ * which already handles several entities per frame. Without UniGUI's field this does nothing.</p>
+ */
+@Mixin(GuiRenderer.class)
+public abstract class GuiRendererPipMixin {
+    @Unique
+    private static Field stellarindicators$uniguiIndex;
+    @Unique
+    private static boolean stellarindicators$looked;
+
+    @Inject(method = "preparePictureInPictureState", at = @At("HEAD"), require = 0)
+    private void stellarindicators$resetUniGuiPool(PictureInPictureRenderState state, int guiScale, boolean firstPass,
+                                                   CallbackInfoReturnable<Boolean> callback) {
+        Field field = stellarindicators$field();
+        if (field == null) return;
+        try {
+            field.setInt(this, 0);
+        } catch (IllegalAccessException ignored) {
+        }
+    }
+
+    @Unique
+    private static Field stellarindicators$field() {
+        if (!stellarindicators$looked) {
+            stellarindicators$looked = true;
+            for (Field field : GuiRenderer.class.getDeclaredFields()) {
+                if (field.getType() == int.class && field.getName().contains("entityIndex")) {
+                    try {
+                        field.setAccessible(true);
+                        stellarindicators$uniguiIndex = field;
+                        StellarCore.LOGGER.info("Applied the UniGUI/NeoForge picture-in-picture fix ({})", field.getName());
+                    } catch (RuntimeException e) {
+                        StellarCore.LOGGER.warn("Could not apply the UniGUI/NeoForge picture-in-picture fix", e);
+                    }
+                    break;
+                }
+            }
+        }
+        return stellarindicators$uniguiIndex;
+    }
+}

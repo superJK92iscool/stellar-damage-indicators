@@ -1,0 +1,77 @@
+// Minecraft 1.12.2, Cleanroom only (Java 25). Built on its own because CleanroomGradle is a settings plugin;
+// the root project includes this build, so `gradlew buildAll` (or `gradlew build` in this folder) builds it.
+plugins {
+    id 'java'
+    id 'com.cleanroommc.cleanroomgradle'
+}
+
+// Shared settings (mod_version, ...) live in the repository root.
+def rootProps = new Properties()
+file('../../gradle.properties').withInputStream { rootProps.load(it) }
+ext.mod_version = rootProps.getProperty('mod_version')
+ext.mod_id = rootProps.getProperty('mod_id')
+ext.mod_name = rootProps.getProperty('mod_name')
+
+group = 'dev.stellar.indicators'
+version = mod_version
+
+base {
+    archivesName = "${mod_id}-cleanroom-1.12.2"
+}
+
+repositories {
+    mavenCentral()
+    maven { url = 'https://maven.cleanroommc.com' }
+    // UniGUI is fetched from Modrinth's Maven.
+    exclusiveContent {
+        forRepository {
+            maven {
+                name = 'Modrinth'
+                url = 'https://api.modrinth.com/maven'
+            }
+        }
+        filter {
+            includeGroup 'maven.modrinth'
+        }
+    }
+}
+
+java {
+    // UniGUI's Cleanroom build targets Java 25, so this mod does too.
+    sourceCompatibility = JavaVersion.VERSION_25
+    targetCompatibility = JavaVersion.VERSION_25
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(25)
+    }
+}
+
+sourceSets {
+    main {
+        // The shared UI / tracking code, used by every Minecraft version.
+        java.srcDir '../../core/src/main/java'
+        resources.srcDir '../../core/src/main/resources'
+    }
+}
+
+dependencies {
+    implementation cleanroom.userdev(cleanroom_version)
+    // UniGUI is a runtime dependency: players install it in the mods folder next to this mod.
+    compileOnly "maven.modrinth:uni-gui:${rootProps.getProperty('unigui_version')}-cleanroom-1.12.2"
+}
+
+tasks.withType(JavaExec).configureEach {
+    systemProperty 'foundation.loadsall', 'true'
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+tasks.named('processResources') {
+    inputs.property 'version', mod_version
+    // en_us.json is for 1.13+; 1.12.2 reads en_us.lang.
+    exclude 'assets/stellarindicators/lang/*.json'
+    filesMatching('mcmod.info') {
+        expand(mod_version: mod_version, mod_id: mod_id, mod_name: mod_name)
+    }
+}

@@ -1,54 +1,44 @@
+// Root build: every Minecraft version and loader of Stellar Damage Indicators.
+//
+//   gradlew buildAll                 build every jar and copy them all to build/all-jars/
+//   gradlew :1.21.1-fabric:build     build one version/loader (jar in versions/1.21.1/fabric/build/libs/)
+//   gradlew projects                 list every version/loader project
+//
+// The per-project setup is in gradle/modern.gradle; Minecraft 1.12.2 (Cleanroom) is an included build.
+
 plugins {
-    id 'java'
-    id 'com.cleanroommc.cleanroomgradle'
+    id 'dev.architectury.loom' version '1.17-SNAPSHOT' apply false
+    id 'dev.architectury.loom-no-remap' version '1.17-SNAPSHOT' apply false
+    id 'net.minecraftforge.gradle' version '7.0.40' apply false
 }
 
-group = 'dev.stellar.indicators'
-version = mod_version
-
-base {
-    archivesName = "${mod_id}-1.12.2"
+subprojects {
+    apply from: rootProject.file('gradle/modern.gradle')
 }
 
-repositories {
-    mavenCentral()
-    maven { url = 'https://maven.cleanroommc.com' }
-    // UniGUI is fetched from CurseForge through Curse Maven (https://cursemaven.com).
-    exclusiveContent {
-        forRepository {
-            maven {
-                name = 'CurseMaven'
-                url = 'https://cursemaven.com'
-            }
-        }
-        filter {
-            includeGroup 'curse.maven'
+def cleanroom = gradle.includedBuild('cleanroom-1.12.2')
+
+tasks.register('buildAll', Sync) {
+    group = 'build'
+    description = 'Builds every Minecraft version and loader and collects the jars in build/all-jars/.'
+    dependsOn subprojects.collect { it.path + ':build' }
+    dependsOn cleanroom.task(':build')
+    subprojects.each { p ->
+        from(p.layout.buildDirectory.dir('libs')) {
+            include '*.jar'
+            exclude '*-sources.jar', '*-dev*.jar', '*-raw.jar', '*-slim.jar'
         }
     }
-}
-
-java {
-    // UniGUI's Cleanroom build targets Java 25, so this mod does too.
-    sourceCompatibility = JavaVersion.VERSION_25
-    targetCompatibility = JavaVersion.VERSION_25
-    toolchain {
-        languageVersion = JavaLanguageVersion.of(25)
+    from(file('versions/1.12.2-cleanroom/build/libs')) {
+        include '*.jar'
+        exclude '*-sources.jar', '*-dev*.jar', '*-mcp.jar'
     }
+    into layout.buildDirectory.dir('all-jars')
 }
 
-dependencies {
-    implementation cleanroom.userdev(cleanroom_version)
-    // UniGUI is a runtime dependency: players install it in the mods folder next to this mod.
-    compileOnly "curse.maven:uni-gui-${unigui_curse_project_id}:${unigui_curse_file_id}"
-}
-
-tasks.withType(JavaExec).configureEach {
-    systemProperty 'foundation.loadsall', 'true'
-}
-
-tasks.named('processResources') {
-    inputs.property 'version', mod_version
-    filesMatching('mcmod.info') {
-        expand(mod_version: mod_version, mod_id: mod_id, mod_name: mod_name)
-    }
+tasks.register('cleanAll') {
+    group = 'build'
+    description = 'Cleans every Minecraft version and loader.'
+    dependsOn subprojects.collect { it.path + ':clean' }
+    dependsOn cleanroom.task(':clean')
 }
