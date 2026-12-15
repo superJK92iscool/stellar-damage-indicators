@@ -31,7 +31,7 @@ tasks.register('buildAll', Sync) {
     }
     from(file('versions/1.12.2-cleanroom/build/libs')) {
         include '*.jar'
-        exclude '*-sources.jar', '*-dev*.jar'
+        exclude '*-sources.jar', '*-dev*.jar', '*-mcp.jar'
     }
     into layout.buildDirectory.dir('all-jars')
 }
