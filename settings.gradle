@@ -19,7 +19,7 @@ rootProject.name = 'stellar-indicators'
  *   core/                          shared UI and tracking code (UniGUI core only, no Minecraft classes)
  *   versions/modern/common/        shared Minecraft 1.20.1+ code, the same for every loader
  *   versions/<line>/common/        the few Minecraft calls that differ per version (Compat.java)
- *                                  (26.x shares one line folder; versions/26.*/common holds VersionCompat.java)
+ *                                  (26.x shares one line folder; each versions/<26.x version>/common holds VersionCompat.java)
  *   versions/<line>/<loader>/      the loader entry point and mod metadata
  * See gradle/modern.gradle and versions/<minecraft>/version.properties.
  */
