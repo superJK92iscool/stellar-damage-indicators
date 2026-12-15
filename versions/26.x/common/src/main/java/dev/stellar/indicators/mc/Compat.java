@@ -1,7 +1,11 @@
 package dev.stellar.indicators.mc;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import dev.sixik.unigui.backend.minecraft_impl.MinecraftGuiRenderBackend;
+import dev.sixik.unigui.backend.minecraft_impl.UniGuiGraphics;
 import dev.stellar.indicators.core.HudIcons;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import org.joml.Vector4f;
 import net.minecraft.client.Camera;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -82,5 +86,28 @@ public final class Compat {
         // viewProjection = projection * view, and view is a pure rotation, so projection = viewProjection * view^-1.
         Matrix4f projection = new Matrix4f(viewProjection).mul(new Matrix4f(view).invert());
         ModernClient.afterWorld(view, projection, camera);
+    }
+
+    /**
+     * Draws a living entity (the real one, not a copy) like an inventory preview into the square at (x, y),
+     * following (x + lookX, y + lookY). Same approach as UniGUI's own 26.x entity preview.
+     */
+    public static void drawLivingEntity(MinecraftGuiRenderBackend backend, LivingEntity entity, float x, float y,
+                                        float size, float lookX, float lookY) {
+        UniGuiGraphics graphics = backend.graphics();
+        if (graphics == null || size <= 0.0f) return;
+        // Picture-in-picture ignores the extractor's pose, so convert the square and the cursor to GUI units here.
+        Matrix4f matrix = graphics.pose().last().pose();
+        Vector4f topLeft = matrix.transform(new Vector4f(x, y, 0.0f, 1.0f));
+        Vector4f bottomRight = matrix.transform(new Vector4f(x + size, y + size, 0.0f, 1.0f));
+        Vector4f mouse = matrix.transform(new Vector4f(x + lookX, y + lookY, 0.0f, 1.0f));
+        int x0 = Math.round(Math.min(topLeft.x(), bottomRight.x()));
+        int y0 = Math.round(Math.min(topLeft.y(), bottomRight.y()));
+        int x1 = Math.round(Math.max(topLeft.x(), bottomRight.x()));
+        int y1 = Math.round(Math.max(topLeft.y(), bottomRight.y()));
+        if (x1 <= x0 || y1 <= y0) return;
+        int scale = Math.max(1, Math.round((y1 - y0) * 0.72f / Math.max(1.0f, entity.getBbHeight())));
+        graphics.submitClippedInGuiSpace(extractor -> InventoryScreen.extractEntityInInventoryFollowsMouse(extractor,
+                x0, y0, x1, y1, scale, 0.0625f, mouse.x(), mouse.y(), entity));
     }
 }

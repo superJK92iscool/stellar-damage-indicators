@@ -10,7 +10,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.decoration.ArmorStand;
@@ -216,12 +215,13 @@ public final class ModernPlatform implements Platform {
     }
 
     @Override
-    @SuppressWarnings("unchecked")
     public void drawPortrait(RenderContext ctx, Object entity, float x, float y, float size, float lookX, float lookY) {
-        EntityType<? extends LivingEntity> type = (EntityType<? extends LivingEntity>) living(entity).getType();
+        LivingEntity living = living(entity);
+        // The real entity, like 1.12.2: UniGUI's own preview draws a fresh mob of the same type, which loses
+        // armor, baby/variant looks and cannot be made for players at all.
         ctx.custom(backend -> {
             if (backend instanceof MinecraftGuiRenderBackend minecraft) {
-                minecraft.renderEntityPreview(type, x, y, size, lookX, lookY, 1.0f);
+                Compat.drawLivingEntity(minecraft, living, x, y, size, lookX, lookY);
             }
         });
     }
