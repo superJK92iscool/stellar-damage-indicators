@@ -9,15 +9,15 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4fc;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 
 import java.nio.file.Path;
 
 /** What every modern loader calls into. The loader classes only forward their events here. */
 public final class ModernClient {
     /** Registered by each loader in its own way. */
-    public static final KeyMapping EDIT_HUD = Compat.keyMapping("key.stellarindicators.edit_hud", GLFW.GLFW_KEY_H);
-    public static final KeyMapping TOGGLE_HUD = Compat.keyMapping("key.stellarindicators.toggle", GLFW.GLFW_KEY_UNKNOWN);
+    public static final KeyMapping EDIT_HUD = Compat.keyMapping("key.stellarindicators.edit_hud", InputConstants.KEY_H);
+    public static final KeyMapping TOGGLE_HUD = Compat.keyMapping("key.stellarindicators.toggle", InputConstants.UNKNOWN.getValue());
 
     private static final float[] MV = new float[16];
     private static final float[] PR = new float[16];

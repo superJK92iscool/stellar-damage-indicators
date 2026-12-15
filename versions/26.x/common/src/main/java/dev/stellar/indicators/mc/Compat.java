@@ -1,6 +1,5 @@
 package dev.stellar.indicators.mc;
 
-import com.mojang.blaze3d.platform.InputConstants;
 import dev.sixik.unigui.backend.minecraft_impl.MinecraftGuiRenderBackend;
 import dev.sixik.unigui.backend.minecraft_impl.UniGuiGraphics;
 import dev.stellar.indicators.core.HudIcons;
@@ -62,8 +61,8 @@ public final class Compat {
         return mc.getDeltaTracker().getGameTimeDeltaPartialTick(true);
     }
 
-    public static KeyMapping keyMapping(String name, int glfwKey) {
-        return new KeyMapping(name, InputConstants.Type.KEYSYM, glfwKey, category());
+    public static KeyMapping keyMapping(String name, int key) {
+        return new KeyMapping(name, key, category());
     }
 
     public static boolean screenOpen(Minecraft mc) {
