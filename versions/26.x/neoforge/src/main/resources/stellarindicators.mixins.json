@@ -1,0 +1,12 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "dev.stellar.indicators.neoforge.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "GuiRendererPipMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}
