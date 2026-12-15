@@ -10,7 +10,7 @@
     "url": "",
     "updateUrl": "",
     "logoFile": "",
-    "requiredMods": ["unigui"],
-    "dependencies": ["unigui"]
+    "requiredMods": ["unigui", "lwjgl3ify", "unimixins"],
+    "dependencies": ["unigui", "lwjgl3ify", "unimixins"]
   }
 ]
