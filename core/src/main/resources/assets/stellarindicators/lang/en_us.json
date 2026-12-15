@@ -1,0 +1,19 @@
+{
+  "key.categories.stellarindicators": "Stellar Damage Indicators",
+  "key.stellarindicators.edit_hud": "Move / resize target HUD",
+  "key.stellarindicators.toggle": "Toggle target HUD",
+  "stellarindicators.tag.hostile": "HOSTILE",
+  "stellarindicators.tag.passive": "PASSIVE",
+  "stellarindicators.tag.boss": "BOSS",
+  "stellarindicators.tag.player": "PLAYER",
+  "stellarindicators.tag.neutral": "NEUTRAL",
+  "stellarindicators.editor.hint": "Drag the panel to move it  ·  Scroll to resize  ·  Esc to save",
+  "stellarindicators.editor.reset": "Reset",
+  "stellarindicators.editor.done": "Done",
+  "stellarindicators.editor.preview": "Target preview",
+  "stellarindicators.editor.style": "Style: %s",
+  "stellarindicators.style.bar": "Bar",
+  "stellarindicators.style.hearts": "Hearts",
+  "stellarindicators.style.both": "Both",
+  "key.category.stellarindicators.main": "Stellar Damage Indicators"
+}

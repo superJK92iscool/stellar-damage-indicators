@@ -1,13 +1,40 @@
 pluginManagement {
     repositories {
-        maven { url = 'https://maven.cleanroommc.com' }
+        maven { url = 'https://maven.architectury.dev/' }
+        maven { url = 'https://maven.fabricmc.net/' }
+        maven { url = 'https://maven.minecraftforge.net/' }
+        maven { url = 'https://maven.neoforged.net/releases/' }
         gradlePluginPortal()
     }
 }
 
 plugins {
-    id 'com.cleanroommc.cleanroomgradle.settings' version '0.23.0'
     id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0'
 }
 
 rootProject.name = 'stellar-indicators'
+
+/*
+ * One jar per Minecraft version and loader. Each project lives in versions/<minecraft>/<loader> and compiles:
+ *   core/                          shared UI and tracking code (UniGUI core only, no Minecraft classes)
+ *   versions/modern/common/        shared Minecraft 1.20.1+ code, the same for every loader
+ *   versions/<line>/common/        the few Minecraft calls that differ per version (Compat.java)
+ *   versions/<line>/<loader>/      the loader entry point and mod metadata
+ * See gradle/modern.gradle and versions/<minecraft>/version.properties.
+ */
+def loadersByVersion = [
+        '1.20.1': ['fabric', 'forge'],
+        '1.21.1': ['fabric', 'forge', 'neoforge'],
+]
+
+loadersByVersion.each { mc, loaders ->
+    loaders.each { loader ->
+        include ":${mc}-${loader}"
+        project(":${mc}-${loader}").projectDir = file("versions/${mc}/${loader}")
+    }
+}
+
+// Minecraft 1.12.2 (Cleanroom) has its own Gradle setup, so it is an included build.
+includeBuild('versions/1.12.2-cleanroom') {
+    name = 'cleanroom-1.12.2'
+}
