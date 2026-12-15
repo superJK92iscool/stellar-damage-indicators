@@ -55,4 +55,16 @@ public final class Compat {
     public static KeyMapping keyMapping(String name, int glfwKey) {
         return new KeyMapping(name, InputConstants.Type.KEYSYM, glfwKey, "key.categories.stellarindicators");
     }
+
+    public static boolean screenOpen(Minecraft mc) {
+        return mc.screen != null;
+    }
+
+    public static boolean hideGui(Minecraft mc) {
+        return mc.options.hideGui;
+    }
+
+    /** Nothing to do: the loaders' world-render events feed {@link ModernClient#afterWorld}. */
+    public static void beforeHudFrame(Minecraft mc) {
+    }
 }

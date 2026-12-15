@@ -78,6 +78,13 @@ public interface Platform {
 
     HudIcons icons();
 
+    /**
+     * Called at the start of every HUD frame. Versions that cannot hook the end of world rendering capture the
+     * camera for {@link WorldProjector} here instead.
+     */
+    default void beforeHudFrame() {
+    }
+
     /** Draws a 3D preview of the entity into the square at (x, y). */
     void drawPortrait(RenderContext ctx, Object entity, float x, float y, float size, float lookX, float lookY);
 

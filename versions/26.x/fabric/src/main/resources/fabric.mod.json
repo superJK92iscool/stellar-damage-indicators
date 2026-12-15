@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "stellarindicators",
+  "version": "${version}",
+  "name": "Stellar Damage Indicators",
+  "description": "A modern, dark-blue space themed target HUD, floating damage numbers and mob health bars, drawn with UniGUI.",
+  "authors": ["superJK92iscool"],
+  "license": "GPL-3.0",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["dev.stellar.indicators.fabric.StellarFabric"]
+  },
+  "depends": {
+    "fabricloader": ">=${fabric_loader_min}",
+    "fabric-api": "*",
+    "minecraft": "${minecraft}",
+    "java": ">=${java}",
+    "unigui": "*"
+  }
+}

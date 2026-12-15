@@ -9,6 +9,9 @@ A modern, dark-blue space themed take on ToroHealth, drawn with UniGUI. Client-s
 | 1.12.2    | Cleanroom | 25 |
 | 1.20.1    | Fabric, Forge | 17 |
 | 1.21.1    | Fabric, Forge, NeoForge | 21 |
+| 26.1.2    | Fabric, NeoForge, Forge | 25 |
+| 26.2      | Fabric, NeoForge, Forge | 25 |
+| 26.3      | Fabric, NeoForge, Forge | 25 |
 
 Each Minecraft version and loader has its own jar, named `stellarindicators-<loader>-<minecraft>-<version>.jar`.
 Install it together with the matching **UniGUI** jar (and Fabric API on Fabric).
@@ -38,6 +41,7 @@ Gradle downloads everything, including the right JDKs (17, 21, 25) and UniGUI (f
 - `versions/modern/common/` – Minecraft 1.20.1+ code shared by every loader (entity data, ray test, events glue).
 - `versions/<minecraft>/common/Compat.java` – the few calls that differ between Minecraft versions.
 - `versions/<minecraft>/<loader>/` – loader entry point and mod metadata; `version.properties` holds versions.
+- `versions/26.x/` – shared by 26.1.2, 26.2 and 26.3; `versions/26.*/common/VersionCompat.java` has what differs.
 - `versions/1.12.2-cleanroom/` – the Cleanroom 1.12.2 adapter (its own Gradle build, included from the root).
 
 ## Credits and license

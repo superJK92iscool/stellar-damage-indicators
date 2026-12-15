@@ -65,12 +65,12 @@ public final class ModernPlatform implements Platform {
 
     @Override
     public boolean hideGui() {
-        return mc().options.hideGui;
+        return Compat.hideGui(mc());
     }
 
     @Override
     public boolean screenOpen() {
-        return mc().screen != null;
+        return Compat.screenOpen(mc());
     }
 
     @Override
@@ -203,6 +203,11 @@ public final class ModernPlatform implements Platform {
     @Override
     public void saveConfig() {
         config.save();
+    }
+
+    @Override
+    public void beforeHudFrame() {
+        Compat.beforeHudFrame(mc());
     }
 
     @Override

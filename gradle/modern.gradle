@@ -49,6 +49,8 @@ sourceSets {
                 root.dir('core/src/main/java'),
                 root.dir('versions/modern/common/src/main/java'),
                 root.dir("versions/${line}/common/src/main/java"),
+                // Per-version differences inside a shared line (26.x).
+                *(line != mc ? [root.dir("versions/${mc}/common/src/main/java")] : []),
                 root.dir("versions/${line}/${loader}/src/main/java"),
         ]
         resources.srcDirs = [

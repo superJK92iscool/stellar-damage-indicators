@@ -33,6 +33,7 @@ public final class IndicatorHudWidget extends WidgetBase {
         if (p.level() == null || p.player() == null || p.hideGui()) return;
         // The HUD editor draws its own preview.
         if (p.screenOpen() && HudEditorWidget.isOpen()) return;
+        p.beforeHudFrame();
 
         long now = System.nanoTime();
         float dt = lastNanos == 0L ? 0.016f : Math.min(0.1f, (now - lastNanos) / 1.0e9f);
