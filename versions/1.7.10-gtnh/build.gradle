@@ -1,0 +1,81 @@
+// Minecraft 1.7.10 for GTNH-style setups (Forge + lwjgl3ify, Java 21 or newer). Built on its own because it uses
+// RetroFuturaGradle; the root project includes this build, so `gradlew buildAll` (or `gradlew build` in this folder)
+// builds it. UniGUI's 1.7.10 build needs Java 21, so a plain Java 8 Forge 1.7.10 instance cannot run this mod.
+plugins {
+    id 'java'
+    id 'com.gtnewhorizons.retrofuturagradle' version '2.0.6'
+}
+
+// Shared settings (mod_version, ...) live in the repository root.
+def rootProps = new Properties()
+file('../../gradle.properties').withInputStream { rootProps.load(it) }
+ext.mod_version = rootProps.getProperty('mod_version')
+ext.mod_id = rootProps.getProperty('mod_id')
+ext.mod_name = rootProps.getProperty('mod_name')
+
+group = 'dev.stellar.indicators'
+version = mod_version
+
+base {
+    archivesName = "${mod_id}-gtnh-1.7.10"
+}
+
+minecraft {
+    mcVersion = '1.7.10'
+}
+
+repositories {
+    // UniGUI is fetched from Modrinth's Maven.
+    exclusiveContent {
+        forRepository {
+            maven {
+                name = 'Modrinth'
+                url = 'https://api.modrinth.com/maven'
+            }
+        }
+        filter {
+            includeGroup 'maven.modrinth'
+        }
+    }
+    maven {
+        name = 'GTNH Maven'
+        url = 'https://nexus.gtnewhorizons.com/repository/public/'
+    }
+    mavenCentral()
+}
+
+java {
+    // UniGUI's 1.7.10 build targets Java 21, so this mod does too.
+    sourceCompatibility = JavaVersion.VERSION_21
+    targetCompatibility = JavaVersion.VERSION_21
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
+}
+
+sourceSets {
+    main {
+        // The shared UI / tracking code, used by every Minecraft version.
+        java.srcDir '../../core/src/main/java'
+        resources.srcDir '../../core/src/main/resources'
+    }
+}
+
+dependencies {
+    // UniGUI is a runtime dependency: players install it in the mods folder next to this mod.
+    compileOnly "maven.modrinth:uni-gui:${rootProps.getProperty('unigui_version')}-gtnh-1.7.10"
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+tasks.named('processResources') {
+    inputs.property 'version', mod_version
+    // en_us.json is for 1.13+; 1.7.10 reads en_US.lang (capital US).
+    exclude 'assets/stellarindicators/lang/*.json'
+    rename 'en_us.lang', 'en_US.lang'
+    filesMatching('mcmod.info') {
+        expand(mod_version: mod_version, mod_id: mod_id, mod_name: mod_name)
+    }
+}

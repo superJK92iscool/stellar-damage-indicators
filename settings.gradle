@@ -42,3 +42,8 @@ loadersByVersion.each { mc, loaders ->
 includeBuild('versions/1.12.2-cleanroom') {
     name = 'cleanroom-1.12.2'
 }
+
+// Minecraft 1.7.10 (GTNH) uses RetroFuturaGradle, so it is an included build too.
+includeBuild('versions/1.7.10-gtnh') {
+    name = 'gtnh-1.7.10'
+}
