@@ -4,7 +4,8 @@
 //   gradlew :1.21.1-fabric:build     build one version/loader (jar in versions/1.21.1/fabric/build/libs/)
 //   gradlew projects                 list every version/loader project
 //
-// The per-project setup is in gradle/modern.gradle; Minecraft 1.12.2 (Cleanroom) is an included build.
+// The per-project setup is in gradle/modern.gradle; 1.12.2 (Cleanroom) and 1.7.10 (GTNH) are
+// included builds.
 
 plugins {
     id 'dev.architectury.loom' version '1.17-SNAPSHOT' apply false
@@ -17,12 +18,14 @@ subprojects {
 }
 
 def cleanroom = gradle.includedBuild('cleanroom-1.12.2')
+def gtnh = gradle.includedBuild('gtnh-1.7.10')
 
 tasks.register('buildAll', Sync) {
     group = 'build'
     description = 'Builds every Minecraft version and loader and collects the jars in build/all-jars/.'
     dependsOn subprojects.collect { it.path + ':build' }
     dependsOn cleanroom.task(':build')
+    dependsOn gtnh.task(':build')
     subprojects.each { p ->
         from(p.layout.buildDirectory.dir('libs')) {
             include '*.jar'
@@ -33,6 +36,10 @@ tasks.register('buildAll', Sync) {
         include '*.jar'
         exclude '*-sources.jar', '*-dev*.jar', '*-mcp.jar'
     }
+    from(file('versions/1.7.10-gtnh/build/libs')) {
+        include '*.jar'
+        exclude '*-sources.jar', '*-dev*.jar'
+    }
     into layout.buildDirectory.dir('all-jars')
 }
 
@@ -41,4 +48,5 @@ tasks.register('cleanAll') {
     description = 'Cleans every Minecraft version and loader.'
     dependsOn subprojects.collect { it.path + ':clean' }
     dependsOn cleanroom.task(':clean')
+    dependsOn gtnh.task(':clean')
 }

@@ -6,6 +6,7 @@ A modern, dark-blue space themed take on ToroHealth, drawn with UniGUI. Client-s
 
 | Minecraft | Loaders | Java |
 |-----------|---------|------|
+| 1.7.10    | Forge with lwjgl3ify (GTNH setup) | 21+ |
 | 1.12.2    | Cleanroom | 25 |
 | 1.20.1    | Fabric, Forge | 17 |
 | 1.21.1    | Fabric, Forge, NeoForge | 21 |
@@ -15,6 +16,9 @@ A modern, dark-blue space themed take on ToroHealth, drawn with UniGUI. Client-s
 
 Each Minecraft version and loader has its own jar, named `stellarindicators-<loader>-<minecraft>-<version>.jar`.
 Install it together with the matching **UniGUI** jar (and Fabric API on Fabric).
+
+On 1.7.10, UniGUI also needs **lwjgl3ify** and **UniMixins**, which run the game on Java 21 or newer. A plain Java 8
+Forge 1.7.10 instance cannot run this mod.
 
 ## Features
 - **Target panel** for the mob under your crosshair (up to 32 blocks): animated 3D portrait, name + type tag
@@ -32,7 +36,7 @@ Gradle downloads everything, including the right JDKs (17, 21, 25) and UniGUI (f
 
 - `gradlew buildAll` builds every version and loader and copies all jars to `build/all-jars/`.
 - `gradlew :1.21.1-fabric:build` builds one version/loader; its jar lands in `versions/1.21.1/fabric/build/libs/`.
-  Run `gradlew projects` to list them all. 1.12.2 is `gradlew :cleanroom-1.12.2:build`.
+  Run `gradlew projects` to list them all. 1.12.2 is `gradlew :cleanroom-1.12.2:build` and 1.7.10 is `gradlew :gtnh-1.7.10:build`.
 - To build against another UniGUI release, change `unigui_version` in `gradle.properties`.
 
 ## Layout
@@ -43,6 +47,7 @@ Gradle downloads everything, including the right JDKs (17, 21, 25) and UniGUI (f
 - `versions/<minecraft>/<loader>/` – loader entry point and mod metadata; `version.properties` holds versions.
 - `versions/26.x/` – shared by 26.1.2, 26.2 and 26.3; `versions/26.*/common/VersionCompat.java` has what differs.
 - `versions/1.12.2-cleanroom/` – the Cleanroom 1.12.2 adapter (its own Gradle build, included from the root).
+- `versions/1.7.10-gtnh/` – the 1.7.10 adapter, built with RetroFuturaGradle (also its own included build).
 
 ## Credits and license
 - Inspired by and partly ported from **ToroHealth** by ToroCraft (GPL-3.0): the crosshair ray test and the
