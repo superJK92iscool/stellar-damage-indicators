@@ -14,7 +14,7 @@ final class VersionCompat {
     }
 
     static boolean hideGui(Minecraft mc) {
-        return mc.gui.hud().isHidden();
+        return mc.gui.hud.isHidden();
     }
 
     static Camera camera(Minecraft mc) {
