@@ -34,6 +34,12 @@ public final class HudEditorWidget extends WidgetBase {
     private float mouseX = -1;
     private float mouseY = -1;
 
+    public HudEditorWidget() {
+        // Everything here animates or follows the config every frame. UniGUI caches the draw commands of leaf
+        // widgets until they are invalidated, which froze the editor (and the HUD) on the modern backends.
+        renderCachingEnabled(false);
+    }
+
     public static boolean isOpen() {
         return open;
     }

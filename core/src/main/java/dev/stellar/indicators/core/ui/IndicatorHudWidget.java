@@ -22,6 +22,12 @@ public final class IndicatorHudWidget extends WidgetBase {
     private long lastNanos;
     private boolean loggedError;
 
+    public IndicatorHudWidget() {
+        // Everything here animates or follows the config every frame. UniGUI caches the draw commands of leaf
+        // widgets until they are invalidated, which froze the editor (and the HUD) on the modern backends.
+        renderCachingEnabled(false);
+    }
+
     @Override
     public void measure(LayoutContext context) {
         setDesiredSize(resolveDesiredSize(context, context.availableWidth(), context.availableHeight()));
