@@ -1,0 +1,328 @@
+# Build and release Stellar Damage Indicators. `gradlew buildAll` makes one jar per Minecraft version and loader
+# (16 jars) in build/all-jars, named stellarindicators-<loader>-<minecraft>-<version>.jar.
+#
+# Release: bump mod_version in gradle.properties, then push a matching tag (v1.2.0 or 1.2.0), or run this from the
+# Actions tab and type the version. It builds every jar and publishes a GitHub Release with all of them.
+#
+# CurseForge: with a repository secret named CF_API_TOKEN (from https://www.curseforge.com/account/api-tokens), every
+# jar also goes to the project set under `env` below, each tagged with its own Minecraft version and loader. Without
+# the secret, or without a version number, that part is skipped.
+
+name: Build and Release
+
+on:
+  push:
+    tags:
+      - 'v*'     # v-prefixed version tags, e.g. v1.2.0
+      - '[0-9]*' # bare version tags, e.g. 1.2.0
+  workflow_dispatch:
+    inputs:
+      tag_name:
+        description: 'Version/tag for this release (e.g. v1.2.0). Leave empty for a dated manual build.'
+        required: false
+        type: string
+
+env:
+  CF_PROJECT_ID: '1873393'
+  # The loader name CurseForge shows for each jar's loader. Cleanroom (1.12.2) and GTNH (1.7.10) load Forge mods.
+  CF_LOADER_NAMES: 'fabric=Fabric,forge=Forge,neoforge=NeoForge,cleanroom=Forge,gtnh=Forge'
+  # Required mods on CurseForge (project slugs). Every jar needs UniGUI; the loader-specific lists are added to it.
+  CF_RELATIONS_ALL: 'uni-gui'
+  CF_RELATIONS_FABRIC: 'fabric-api'
+  # 1.7.10 also needs lwjgl3ify and UniMixins. Add their CurseForge slugs here once you've checked both exist there,
+  # e.g. 'unimixins,lwjgl3ify': an unknown slug makes CurseForge reject the upload.
+  CF_RELATIONS_GTNH: ''
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build all jars and create the release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # create the release and its tag, upload the jars, remove a bare tag
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      # Java 25 runs Gradle (the default, last in the list) and compiles 26.x and 1.12.2; 21 compiles 1.21.1 and
+      # 1.7.10; 17 compiles 1.20.1. RetroFuturaGradle (1.7.10) also uses 8 and 17 to prepare Minecraft.
+      - name: Set up JDKs
+        uses: actions/setup-java@v5
+        with:
+          distribution: 'temurin'
+          java-version: |
+            8
+            17
+            21
+            25
+
+      - name: Make the wrapper executable
+        run: chmod +x ./gradlew
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6.4.0
+        with:
+          validate-wrappers: true
+          cache-read-only: ${{ github.ref != format('refs/heads/{0}', github.event.repository.default_branch) }}
+
+      # The 1.7.10 and 1.12.2 builds keep the Minecraft they prepared in their own folders, which the Gradle cache
+      # above doesn't cover.
+      - name: Cache prepared Minecraft 1.7.10 and 1.12.2
+        uses: actions/cache@v4
+        with:
+          path: |
+            versions/1.7.10-gtnh/.gradle
+            versions/1.7.10-gtnh/build
+            versions/1.12.2-cleanroom/.gradle
+            versions/1.12.2-cleanroom/build
+          key: legacy-mc-${{ runner.os }}-${{ hashFiles('versions/1.7.10-gtnh/*.gradle', 'versions/1.7.10-gtnh/gradle.properties', 'versions/1.12.2-cleanroom/*.gradle', 'versions/1.12.2-cleanroom/gradle.properties', 'gradle/wrapper/gradle-wrapper.properties') }}
+
+      # The release tag, normalized to a leading 'v', and the plain version.
+      # The manual input goes through an environment variable, never straight into the script.
+      - name: Determine Release Tag
+        id: release_tag
+        env:
+          INPUT_TAG: ${{ inputs.tag_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          set -euo pipefail
+          INPUT_TAG="$(printf '%s' "${INPUT_TAG:-}" | tr -d '[:space:]')"
+          if [ -n "$INPUT_TAG" ]; then
+            RAW="$INPUT_TAG"
+          elif [ "$REF_TYPE" = "tag" ]; then
+            RAW="$REF_NAME"
+          else
+            RAW="v-manual-${RUN_NUMBER}-$(date +'%Y%m%d%H%M')"
+          fi
+
+          if ! [[ "$RAW" =~ ^[A-Za-z0-9._+-]+$ ]]; then
+            echo "::error::'$RAW' is not a valid tag name (letters, digits and . _ + - only)."
+            exit 1
+          fi
+
+          if [[ "$RAW" =~ ^[0-9] ]]; then TAG="v$RAW"; else TAG="$RAW"; fi
+
+          VERSION=""
+          if [[ "$TAG" =~ ^v[0-9]+(\.[0-9]+)*([-+][A-Za-z0-9.]+)?$ ]]; then
+            VERSION="${TAG#v}"
+          fi
+
+          echo "raw=$RAW" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "Resolved release tag: '$RAW' -> '$TAG' (version: '${VERSION:-none}')"
+
+      # Every jar, its mcmod.info / mods.toml and the 1.7.10 and 1.12.2 @Mod classes take their version from
+      # mod_version, so a release version must match it. Bump mod_version first, then tag.
+      - name: Check the version matches mod_version
+        env:
+          RELEASE_VERSION: ${{ steps.release_tag.outputs.version }}
+        run: |
+          set -euo pipefail
+          MOD_VERSION="$(sed -n 's/^mod_version=//p' gradle.properties | tr -d '\r[:space:]')"
+          echo "mod_version: $MOD_VERSION"
+          if [ -n "$RELEASE_VERSION" ] && [ "$RELEASE_VERSION" != "$MOD_VERSION" ]; then
+            echo "::error::The release is $RELEASE_VERSION but gradle.properties has mod_version=$MOD_VERSION. Bump mod_version (and VERSION in versions/1.7.10-gtnh and versions/1.12.2-cleanroom StellarIndicators.java), then tag again."
+            exit 1
+          fi
+
+      - name: Clean Git Workspace
+        run: |
+          git reset --hard HEAD
+          git clean -fdq -e versions/1.7.10-gtnh/.gradle -e versions/1.7.10-gtnh/build -e versions/1.12.2-cleanroom/.gradle -e versions/1.12.2-cleanroom/build
+
+      - name: Build every version and loader
+        run: ./gradlew buildAll --no-daemon --stacktrace
+
+      # Lists the jars of this build (the cached 1.7.10/1.12.2 folders could hold older ones), checks each holds
+      # compiled classes, and works out its loader and Minecraft version from the file name.
+      - name: Collect the jars
+        id: jars
+        run: |
+          set -euo pipefail
+          MOD_VERSION="$(sed -n 's/^mod_version=//p' gradle.properties | tr -d '\r[:space:]')"
+          mkdir -p "$RUNNER_TEMP/release"
+          shopt -s nullglob
+          jars=(build/all-jars/stellarindicators-*-"$MOD_VERSION".jar)
+          if [ "${#jars[@]}" -eq 0 ]; then
+            echo "::error::No stellarindicators-*-$MOD_VERSION.jar in build/all-jars."
+            ls -l build/all-jars || true
+            exit 1
+          fi
+          : > "$RUNNER_TEMP/jars.tsv"
+          for jar in "${jars[@]}"; do
+            name="$(basename "$jar")"
+            rest="${name#stellarindicators-}"
+            rest="${rest%-$MOD_VERSION.jar}"
+            loader="${rest%%-*}"
+            mc="${rest#*-}"
+            if ! unzip -l "$jar" | grep -q '\.class$'; then
+              echo "::error::$name contains no .class files."
+              exit 1
+            fi
+            cp "$jar" "$RUNNER_TEMP/release/"
+            printf '%s\t%s\t%s\n' "$RUNNER_TEMP/release/$name" "$loader" "$mc" >> "$RUNNER_TEMP/jars.tsv"
+            echo "$name: loader=$loader minecraft=$mc"
+          done
+          echo "count=${#jars[@]}" >> "$GITHUB_OUTPUT"
+
+      # Looks up CurseForge's numbers for every jar's Minecraft version and loader before anything is published, so a
+      # bad token or an unknown name stops the run first.
+      - name: Check CurseForge token and versions
+        id: curseforge
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          RELEASE_VERSION: ${{ steps.release_tag.outputs.version }}
+        run: |
+          set -euo pipefail
+          if [ -z "$CF_API_TOKEN" ]; then
+            echo "::notice::No CF_API_TOKEN secret, so nothing will be uploaded to CurseForge."
+            exit 0
+          fi
+          if [ -z "$RELEASE_VERSION" ]; then
+            echo "::notice::Not a version number, so nothing will be uploaded to CurseForge."
+            exit 0
+          fi
+          for list in versions version-types; do
+            if ! curl -fsS --retry 3 --max-time 60 -H "X-Api-Token: $CF_API_TOKEN" \
+                -o "$RUNNER_TEMP/cf-$list.json" "https://minecraft.curseforge.com/api/game/$list"; then
+              echo "::error::CurseForge refused the request or is down. If it says 401 or 403, replace the CF_API_TOKEN secret."
+              exit 1
+            fi
+          done
+          python3 - <<'PY'
+          import json, os, sys
+
+          tmp = os.environ["RUNNER_TEMP"]
+          def load(name):
+              with open(os.path.join(tmp, f"cf-{name}.json"), encoding="utf-8") as file:
+                  return json.load(file)
+
+          types = {t["id"]: t["slug"] for t in load("version-types")}
+          versions = load("versions")
+          def find(name, kind):
+              named = [(v["id"], types.get(v["gameVersionTypeID"], "?")) for v in versions if v["name"] == name]
+              found = [i for i, slug in named if slug.startswith(kind)]
+              if len(found) != 1:
+                  print(f"::error::CurseForge has {len(found)} versions '{name}' of type '{kind}'. With that name: {named}")
+                  return None
+              return found[0]
+
+          loader_names = dict(pair.split("=", 1) for pair in os.environ["CF_LOADER_NAMES"].split(","))
+          def slugs(value):
+              return [s.strip() for s in value.split(",") if s.strip()]
+          client = find("Client", "environment")
+          plan, wrong = [], client is None
+          with open(os.path.join(tmp, "jars.tsv"), encoding="utf-8") as file:
+              for line in file:
+                  path, loader, mc = line.rstrip("\n").split("\t")
+                  loader_name = loader_names.get(loader)
+                  if loader_name is None:
+                      print(f"::error::No CurseForge loader set for '{loader}' in CF_LOADER_NAMES.")
+                      wrong = True
+                      continue
+                  ids = [find(mc, "minecraft-"), find(loader_name, "modloader"), client]
+                  if None in ids:
+                      wrong = True
+                      continue
+                  required = slugs(os.environ["CF_RELATIONS_ALL"])
+                  required += slugs(os.environ.get(f"CF_RELATIONS_{loader.upper()}", ""))
+                  plan.append({"file": path, "display": f"{loader_name} {mc}", "versions": ids,
+                               "required": required})
+                  print(f"{os.path.basename(path)}: {loader_name} {mc} -> {ids}, requires {required}")
+          if wrong:
+              sys.exit(1)
+          with open(os.path.join(tmp, "cf-plan.json"), "w", encoding="utf-8") as file:
+              json.dump(plan, file)
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              output.write("upload=true\n")
+          PY
+
+      # Publish the release with every jar. target_commitish makes a newly created 'v' tag point at the commit that
+      # was built.
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.release_tag.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          name: Release ${{ steps.release_tag.outputs.tag }}
+          draft: false
+          prerelease: false
+          generate_release_notes: true
+          make_latest: "true"
+          fail_on_unmatched_files: true
+          files: ${{ runner.temp }}/release/*.jar
+
+      - name: Get the release notes
+        if: ${{ steps.curseforge.outputs.upload == 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.release_tag.outputs.tag }}
+        run: gh release view "$TAG" --json body --jq .body > "$RUNNER_TEMP/changelog.md"
+
+      # One CurseForge file per jar, each with its own Minecraft version, loader and required mods. Last of the
+      # uploads and never retried, because CurseForge would accept the same file twice.
+      - name: Upload to CurseForge
+        if: ${{ steps.curseforge.outputs.upload == 'true' }}
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          RELEASE_VERSION: ${{ steps.release_tag.outputs.version }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, os, subprocess, sys
+
+          tmp = os.environ["RUNNER_TEMP"]
+          with open(os.path.join(tmp, "changelog.md"), encoding="utf-8") as file:
+              changelog = file.read()
+          with open(os.path.join(tmp, "cf-plan.json"), encoding="utf-8") as file:
+              plan = json.load(file)
+          url = f"https://minecraft.curseforge.com/api/projects/{os.environ['CF_PROJECT_ID']}/upload-file"
+          failed = []
+          for entry in plan:
+              metadata = {
+                  "changelog": changelog,
+                  "changelogType": "markdown",
+                  "displayName": f"Stellar Damage Indicators {os.environ['RELEASE_VERSION']} ({entry['display']})",
+                  "gameVersions": entry["versions"],
+                  "releaseType": "release",
+              }
+              if entry["required"]:
+                  metadata["relations"] = {"projects": [{"slug": s, "type": "requiredDependency"} for s in entry["required"]]}
+              meta_path = os.path.join(tmp, "cf-metadata.json")
+              with open(meta_path, "w", encoding="utf-8") as file:
+                  json.dump(metadata, file)
+              name = os.path.basename(entry["file"])
+              result = subprocess.run(
+                  ["curl", "-sS", "--max-time", "300", "-w", "\n%{http_code}",
+                   "-H", f"X-Api-Token: {os.environ['CF_API_TOKEN']}",
+                   "-F", f"metadata=<{meta_path}", "-F", f"file=@{entry['file']}", url],
+                  capture_output=True, text=True)
+              body, _, status = result.stdout.rpartition("\n")
+              if result.returncode == 0 and status.startswith("2"):
+                  print(f"Uploaded {name}: {body}")
+              else:
+                  print(f"::error::Upload of {name} failed (HTTP {status or 'none'}): {body} {result.stderr}")
+                  failed.append(name)
+          if failed:
+              sys.exit(1)
+          PY
+
+      # A bare tag push (1.2.0) released on the normalized tag (v1.2.0); remove the bare one so only one remains.
+      - name: Remove duplicate un-prefixed tag
+        if: ${{ github.ref_type == 'tag' && github.ref_name != steps.release_tag.outputs.tag }}
+        env:
+          BARE_TAG: ${{ github.ref_name }}
+          RELEASE_TAG: ${{ steps.release_tag.outputs.tag }}
+        run: |
+          echo "Deleting tag '$BARE_TAG' (the release uses '$RELEASE_TAG')"
+          git push origin ":refs/tags/$BARE_TAG"
