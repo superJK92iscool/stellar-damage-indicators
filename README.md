@@ -15,7 +15,7 @@ A modern, dark-blue space themed take on ToroHealth, drawn with UniGUI. Client-s
 | 26.3      | Fabric, NeoForge, Forge | 25 |
 
 Each Minecraft version and loader has its own jar, named `stellarindicators-<loader>-<minecraft>-<version>.jar`.
-Install it together with the matching **UniGUI** jar (and Fabric API on Fabric).
+Install it together with the matching **UniGUI** jar, version 1.9.0 or newer (and Fabric API on Fabric).
 
 On 1.7.10, UniGUI also needs **lwjgl3ify** and **UniMixins**, which run the game on Java 21 or newer. A plain Java 8
 Forge 1.7.10 instance cannot run this mod.
