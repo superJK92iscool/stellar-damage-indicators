@@ -42,6 +42,9 @@ public final class ClientBootstrap {
         StellarCore.init(new CleanroomPlatform());
         ForgeConfig.pull();
         MinecraftForge.EVENT_BUS.register(new ClientBootstrap.Events());
+        // Registered here rather than with @Mod.EventBusSubscriber: in the merged jar, modern Forge would find that
+        // annotation too and try to load this 1.12.2 class.
+        MinecraftForge.EVENT_BUS.register(ForgeConfig.class);
     }
 
     public static void init() {

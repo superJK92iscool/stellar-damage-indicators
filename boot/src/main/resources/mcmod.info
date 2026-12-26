@@ -1,0 +1,13 @@
+[
+  {
+    "modid": "stellarindicators",
+    "name": "Stellar Damage Indicators",
+    "description": "Modern, space-themed damage indicators and target health HUD built on UniGUI. Inspired by ToroHealth.",
+    "version": "${version}",
+    "authorList": ["superJK92iscool"],
+    "credits": "Inspired by ToroHealth (ToroCraft, GPL-3.0). UI built with UniGUI by Sixik (LGPL-3.0).",
+    "url": "https://github.com/superJK92iscool/stellar-damage-indicators",
+    "requiredMods": ["unigui"],
+    "dependencies": ["unigui"]
+  }
+]
