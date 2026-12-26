@@ -37,12 +37,12 @@ repositories {
 }
 
 java {
-    // UniGUI's Cleanroom build targets Java 25, so this mod does too.
-    sourceCompatibility = JavaVersion.VERSION_25
-    targetCompatibility = JavaVersion.VERSION_25
+    // JDK 25 reads UniGUI's Cleanroom classes, but our own classes are Java 17 like every class in the merged jar:
+    // each loader looks at every class in it, and older ones can't read newer class files.
     toolchain {
         languageVersion = JavaLanguageVersion.of(25)
     }
+    disableAutoTargetJvm()
 }
 
 sourceSets {
@@ -65,6 +65,8 @@ tasks.withType(JavaExec).configureEach {
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
+    options.release = 17
+    options.compilerArgs += ['-Xlint:-options']
 }
 
 tasks.named('processResources') {

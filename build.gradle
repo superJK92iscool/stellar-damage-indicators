@@ -1,46 +1,192 @@
-// Root build: every Minecraft version and loader of Stellar Damage Indicators.
+// Root build: every Minecraft version and loader of Stellar Damage Indicators, merged into one jar.
 //
-//   gradlew buildAll                 build every jar and copy them all to build/all-jars/
-//   gradlew :1.21.1-fabric:build     build one version/loader (jar in versions/1.21.1/fabric/build/libs/)
+//   gradlew build (or buildAll)      the jar is build/libs/stellarindicators-<version>.jar
+//   gradlew :1.21.1-fabric:build     check one version/loader on its own
 //   gradlew projects                 list every version/loader project
 //
-// The per-project setup is in gradle/modern.gradle; 1.12.2 (Cleanroom) and 1.7.10 (GTNH) are
-// included builds.
+// The per-project setup is in gradle/modern.gradle; 1.12.2 (Cleanroom) and 1.7.10 (GTNH) are included builds.
+// Each version's classes go into a package of their own (dev.stellar.indicators.v1_21_1_neoforge, ...), and boot/
+// holds the mod classes and metadata that start the right one.
+
+import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
+import org.objectweb.asm.AnnotationVisitor
+import org.objectweb.asm.ClassReader
+import org.objectweb.asm.ClassVisitor
+import org.objectweb.asm.ClassWriter
+import org.objectweb.asm.MethodVisitor
+import org.objectweb.asm.Opcodes
+import org.objectweb.asm.commons.ClassRemapper
+import org.objectweb.asm.commons.Remapper
+
+buildscript {
+    repositories { mavenCentral() }
+    dependencies { classpath 'org.ow2.asm:asm-commons:9.9' }
+}
 
 plugins {
+    id 'base'
     id 'dev.architectury.loom' version '1.17-SNAPSHOT' apply false
     id 'dev.architectury.loom-no-remap' version '1.17-SNAPSHOT' apply false
     id 'net.minecraftforge.gradle' version '7.0.40' apply false
 }
 
-subprojects {
-    apply from: rootProject.file('gradle/modern.gradle')
+// Release builds (see .github/workflows/release.yml) pass the tag's version as release_version.
+version = findProperty('release_version') ?: mod_version
+
+def versionProjects = subprojects.findAll { it.name != 'boot' }
+versionProjects.each { p ->
+    p.apply from: rootProject.file('gradle/modern.gradle')
+}
+
+/** Puts every version's classes in a package of their own and packs them with boot's classes and resources. */
+abstract class MergeJar extends DefaultTask {
+    /** The loaders' mod annotations. Only boot's mod classes may carry them in the merged jar. */
+    static final Set<String> MOD_ANNOTATIONS = [
+            'Lnet/minecraftforge/fml/common/Mod;', 'Lnet/minecraftforge/fml/common/Mod$EventBusSubscriber;',
+            'Lnet/minecraftforge/fml/common/Mod$EventHandler;', 'Lnet/neoforged/fml/common/Mod;',
+            'Lnet/neoforged/fml/common/EventBusSubscriber;', 'Lcpw/mods/fml/common/Mod;',
+            'Lcpw/mods/fml/common/Mod$EventHandler;',
+    ] as Set
+
+    /** Package name in the merged jar (see boot's Targets.packageFor) to the version's jar. */
+    @Internal
+    final Map<String, Provider<File>> parts = new TreeMap<>()
+    /** Package name to the class (relative to the package) that boot starts. */
+    @Internal
+    final Map<String, String> entries = new TreeMap<>()
+    @InputFiles
+    @PathSensitive(PathSensitivity.RELATIVE)
+    final ConfigurableFileCollection partFiles = project.objects.fileCollection()
+    @InputFiles
+    @PathSensitive(PathSensitivity.RELATIVE)
+    final ConfigurableFileCollection boot = project.objects.fileCollection()
+    @Input
+    final Property<String> modVersion = project.objects.property(String)
+    @OutputFile
+    final RegularFileProperty output = project.objects.fileProperty()
+
+    void part(String pkg, String entry, Provider<File> jar) {
+        parts.put(pkg, jar)
+        entries.put(pkg, entry)
+        partFiles.from(jar)
+    }
+
+    @TaskAction
+    void merge() {
+        def files = new TreeMap<String, byte[]>()
+        def add = { String name, byte[] bytes ->
+            if (files.put(name, bytes) != null) throw new GradleException("Two files for ${name} in the merged jar")
+        }
+        boot.files.findAll { it.isDirectory() }.each { dir ->
+            dir.eachFileRecurse(groovy.io.FileType.FILES) { f ->
+                add(dir.toPath().relativize(f.toPath()).toString().replace('\\', '/'), f.bytes)
+            }
+        }
+        // 1.7.10 reads en_US.lang, 1.12.2 en_us.lang and 1.13+ en_us.json.
+        add('assets/stellarindicators/lang/en_US.lang', files['assets/stellarindicators/lang/en_us.lang'])
+
+        def prefix = 'dev/stellar/indicators/'
+        parts.each { pkg, jar ->
+            def remapper = new Remapper() {
+                @Override
+                String map(String name) {
+                    return name.startsWith(prefix) ? prefix + pkg + '/' + name.substring(prefix.length()) : name
+                }
+            }
+            int count = 0
+            new ZipFile(jar.get()).withCloseable { zip ->
+                zip.entries().findAll { it.name.startsWith(prefix) && it.name.endsWith('.class') }.each { e ->
+                    def reader = new ClassReader(zip.getInputStream(e).bytes)
+                    int classVersion = reader.readUnsignedShort(6)
+                    if (classVersion > 61) {
+                        throw new GradleException("${e.name} for ${pkg} is newer than Java 17 (class version ${classVersion})")
+                    }
+                    def writer = new ClassWriter(0)
+                    def strip = new ClassVisitor(Opcodes.ASM9, writer) {
+                        @Override
+                        AnnotationVisitor visitAnnotation(String descriptor, boolean visible) {
+                            return MOD_ANNOTATIONS.contains(descriptor) ? null : super.visitAnnotation(descriptor, visible)
+                        }
+
+                        @Override
+                        MethodVisitor visitMethod(int access, String name, String descriptor, String signature,
+                                                  String[] exceptions) {
+                            def mv = super.visitMethod(access, name, descriptor, signature, exceptions)
+                            return new MethodVisitor(Opcodes.ASM9, mv) {
+                                @Override
+                                AnnotationVisitor visitAnnotation(String d, boolean visible) {
+                                    return MOD_ANNOTATIONS.contains(d) ? null : super.visitAnnotation(d, visible)
+                                }
+                            }
+                        }
+                    }
+                    // The remapper runs first, so the strip visitor sees the original annotation names (they are
+                    // outside dev/stellar/indicators and never renamed).
+                    reader.accept(new ClassRemapper(strip, remapper), 0)
+                    add(prefix + pkg + '/' + e.name.substring(prefix.length()), writer.toByteArray())
+                    count++
+                }
+            }
+            def entry = prefix + pkg + '/' + entries[pkg].replace('.', '/') + '.class'
+            if (!files.containsKey(entry)) throw new GradleException("${jar.get()} has no ${entries[pkg]}")
+            logger.info('{}: {} classes', pkg, count)
+        }
+
+        def file = output.get().asFile
+        file.parentFile.mkdirs()
+        new ZipOutputStream(file.newOutputStream()).withCloseable { zip ->
+            def put = { String name, byte[] bytes ->
+                def entry = new ZipEntry(name)
+                entry.time = 315619200000L // the same input gives the same jar
+                zip.putNextEntry(entry)
+                zip.write(bytes)
+                zip.closeEntry()
+            }
+            put('META-INF/MANIFEST.MF', ("Manifest-Version: 1.0\r\nImplementation-Title: Stellar Damage Indicators\r\n"
+                    + "Implementation-Version: ${modVersion.get()}\r\n\r\n").getBytes('UTF-8'))
+            files.each { name, bytes -> put(name, bytes) }
+        }
+    }
 }
 
 def cleanroom = gradle.includedBuild('cleanroom-1.12.2')
 def gtnh = gradle.includedBuild('gtnh-1.7.10')
+// The included builds read mod_version themselves, so their jars are named with it.
+def partVersion = property('mod_version')
 
-tasks.register('buildAll', Sync) {
+def mergeJar = tasks.register('mergeJar', MergeJar) {
     group = 'build'
-    description = 'Builds every Minecraft version and loader and collects the jars in build/all-jars/.'
-    dependsOn subprojects.collect { it.path + ':build' }
-    dependsOn cleanroom.task(':build')
-    dependsOn gtnh.task(':build')
-    subprojects.each { p ->
-        from(p.layout.buildDirectory.dir('libs')) {
-            include '*.jar'
-            exclude '*-sources.jar', '*-dev*.jar', '*-raw.jar', '*-slim.jar'
+    description = 'Merges every Minecraft version and loader into one jar.'
+    modVersion = version.toString()
+    output = layout.buildDirectory.file("libs/stellarindicators-${version}.jar")
+    dependsOn ':boot:classes', cleanroom.task(':build'), gtnh.task(':build')
+    boot.from file('boot/build/classes/java/main'), file('boot/build/resources/main')
+    part('v1_12_2_cleanroom', 'StellarIndicators',
+            provider { file("versions/1.12.2-cleanroom/build/libs/stellarindicators-cleanroom-1.12.2-${partVersion}.jar") })
+    part('v1_7_10_gtnh', 'StellarIndicators',
+            provider { file("versions/1.7.10-gtnh/build/libs/stellarindicators-gtnh-1.7.10-${partVersion}.jar") })
+}
+def entryFor = [fabric: 'fabric.StellarFabric', forge: 'forge.StellarForge', neoforge: 'neoforge.StellarNeoForge']
+gradle.projectsEvaluated {
+    mergeJar.configure { task ->
+        versionProjects.each { p ->
+            // Loom's remapJar gives the names the game has at runtime; 26.x needs no remapping.
+            def jarTask = p.tasks.findByName('remapJar') ?: p.tasks.getByName('jar')
+            task.dependsOn jarTask
+            task.part('v' + p.name.replace('.', '_').replace('-', '_'), entryFor[p.ext.modLoader],
+                    jarTask.archiveFile.map { it.asFile })
         }
     }
-    from(file('versions/1.12.2-cleanroom/build/libs')) {
-        include '*.jar'
-        exclude '*-sources.jar', '*-dev*.jar', '*-mcp.jar'
-    }
-    from(file('versions/1.7.10-gtnh/build/libs')) {
-        include '*.jar'
-        exclude '*-sources.jar', '*-dev*.jar'
-    }
-    into layout.buildDirectory.dir('all-jars')
+}
+
+tasks.named('assemble') { dependsOn mergeJar }
+
+tasks.register('buildAll') {
+    group = 'build'
+    description = 'Builds every Minecraft version and loader into build/libs/stellarindicators-<version>.jar.'
+    dependsOn mergeJar
 }
 
 tasks.register('cleanAll') {

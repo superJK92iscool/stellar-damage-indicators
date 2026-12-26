@@ -35,11 +35,14 @@ base {
 
 java {
     toolchain.languageVersion = JavaLanguageVersion.of(javaVersion)
+    // Minecraft 1.21.1 is Java 21 and 26.x Java 25, but our own classes are always Java 17: every loader looks at
+    // every class in the merged jar, and older ones can't read newer class files.
+    disableAutoTargetJvm()
 }
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
-    options.release = javaVersion
+    options.release = 17
 }
 
 def root = rootProject.layout.projectDirectory

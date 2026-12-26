@@ -31,6 +31,9 @@ def loadersByVersion = [
         '26.3'  : ['fabric', 'neoforge', 'forge'],
 ]
 
+// boot/ holds the mod classes that start the right version inside the merged jar, plus the metadata for every loader.
+include ':boot'
+
 loadersByVersion.each { mc, loaders ->
     loaders.each { loader ->
         include ":${mc}-${loader}"

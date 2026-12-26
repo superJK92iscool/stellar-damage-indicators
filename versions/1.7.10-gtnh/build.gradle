@@ -45,12 +45,12 @@ repositories {
 }
 
 java {
-    // UniGUI's 1.7.10 build targets Java 21, so this mod does too.
-    sourceCompatibility = JavaVersion.VERSION_21
-    targetCompatibility = JavaVersion.VERSION_21
+    // JDK 21 reads UniGUI's 1.7.10 classes, but our own classes are Java 17 like every class in the merged jar.
+    // RFG's own Minecraft setup tasks keep their Java 8 toolchain.
     toolchain {
         languageVersion = JavaLanguageVersion.of(21)
     }
+    disableAutoTargetJvm()
 }
 
 sourceSets {
@@ -68,6 +68,13 @@ dependencies {
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
+}
+['compileJava', 'compileTestJava'].each { name ->
+    tasks.matching { it.name == name }.configureEach {
+        javaCompiler = javaToolchains.compilerFor { languageVersion = JavaLanguageVersion.of(21) }
+        options.release = 17
+        options.compilerArgs += ['-Xlint:-options']
+    }
 }
 
 tasks.named('processResources') {
