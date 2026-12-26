@@ -11,6 +11,7 @@ import dev.sixik.unigui.api.event.ScrollEvent;
 import dev.sixik.unigui.api.input.PointerButton;
 import dev.sixik.unigui.api.layout.LayoutContext;
 import dev.sixik.unigui.api.math.RectView;
+import dev.sixik.unigui.api.render.DrawScope;
 import dev.sixik.unigui.api.render.RenderContext;
 import dev.sixik.unigui.api.screen.UniScreen;
 import dev.sixik.unigui.impl.widget.WidgetBase;
@@ -179,8 +180,10 @@ public final class HudEditorWidget extends WidgetBase {
         StellarConfig.targetHud.y = Math.round(fy * 1000.0) / 1000.0;
     }
 
+    // UniGUI 1.9 made render(RenderContext) final; widgets draw their own content here instead.
     @Override
-    public void render(RenderContext ctx) {
+    protected void paintContent(DrawScope draw) {
+        RenderContext ctx = draw.context();
         try {
             renderEditor(ctx);
         } catch (RuntimeException e) {

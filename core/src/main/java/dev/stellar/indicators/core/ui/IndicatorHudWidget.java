@@ -2,6 +2,7 @@ package dev.stellar.indicators.core.ui;
 
 import dev.sixik.unigui.api.layout.LayoutContext;
 import dev.sixik.unigui.api.math.RectView;
+import dev.sixik.unigui.api.render.DrawScope;
 import dev.sixik.unigui.api.render.RenderContext;
 import dev.sixik.unigui.impl.widget.WidgetBase;
 import dev.stellar.indicators.core.DamageTracker;
@@ -33,8 +34,10 @@ public final class IndicatorHudWidget extends WidgetBase {
         setDesiredSize(resolveDesiredSize(context, context.availableWidth(), context.availableHeight()));
     }
 
+    // UniGUI 1.9 made render(RenderContext) final; widgets draw their own content here instead.
     @Override
-    public void render(RenderContext ctx) {
+    protected void paintContent(DrawScope draw) {
+        RenderContext ctx = draw.context();
         Platform p = Platform.get();
         if (p.level() == null || p.player() == null || p.hideGui()) return;
         // The HUD editor draws its own preview.

@@ -28,6 +28,6 @@ side = "CLIENT"
 [[dependencies.stellarindicators]]
 modId = "unigui"
 type = "required"
-versionRange = "*"
+versionRange = "[1.9.0,)"
 ordering = "AFTER"
 side = "CLIENT"

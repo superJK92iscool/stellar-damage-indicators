@@ -12,7 +12,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import java.lang.reflect.Field;
 
 /**
- * Works around a crash between UniGUI 1.7.5 and NeoForge 26.x whenever an entity is drawn in a GUI.
+ * Works around a crash between UniGUI 1.7.5 and NeoForge 26.x whenever an entity is drawn in a GUI. UniGUI 1.9.0
+ * fixed this itself; resetting the counter is still harmless there.
  *
  * <p>UniGUI's {@code MixinGuiRendererEntityPool} hands out its own {@code GuiEntityRenderer} for every entity
  * after the first one in a frame. NeoForge already pools these renderers itself and expects a

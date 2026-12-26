@@ -20,11 +20,11 @@ import net.minecraftforge.fml.relauncher.Side;
         version = StellarIndicators.VERSION,
         clientSideOnly = true,
         acceptedMinecraftVersions = "[1.12.2]",
-        dependencies = "required-after:unigui"
+        dependencies = "required-after:unigui@[1.9.0,)"
 )
 public final class StellarIndicators {
     /** Keep in step with mod_version in the root gradle.properties. */
-    public static final String VERSION = "1.1.0";
+    public static final String VERSION = "1.2.0";
 
     @Mod.EventHandler
     public void preInit(FMLPreInitializationEvent event) {
