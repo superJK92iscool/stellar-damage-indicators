@@ -22,11 +22,11 @@ import dev.stellar.indicators.core.StellarCore;
         // Client-side only: 1.7.10 has no clientSideOnly, so accept servers with or without the mod.
         acceptableRemoteVersions = "*",
         // UniGUI's 1.7.10 build needs lwjgl3ify (Java 21+) and UniMixins, so require them here too for a clear error.
-        dependencies = "required-after:unigui;required-after:lwjgl3ify;required-after:unimixins"
+        dependencies = "required-after:unigui@[1.9.0,);required-after:lwjgl3ify;required-after:unimixins"
 )
 public final class StellarIndicators {
     /** Keep in step with mod_version in the root gradle.properties. */
-    public static final String VERSION = "1.1.0";
+    public static final String VERSION = "1.2.0";
 
     @Mod.EventHandler
     public void preInit(FMLPreInitializationEvent event) {

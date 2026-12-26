@@ -6,7 +6,6 @@ import dev.stellar.indicators.core.config.StellarConfig;
 import net.minecraftforge.common.config.Config;
 import net.minecraftforge.common.config.ConfigManager;
 import net.minecraftforge.fml.client.event.ConfigChangedEvent;
-import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 
 /**
@@ -14,7 +13,6 @@ import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
  * Mods > Config screen. Values are copied to and from the shared config by field name.
  */
 @Config(modid = StellarCore.MOD_ID, name = StellarCore.MOD_ID)
-@Mod.EventBusSubscriber(modid = StellarCore.MOD_ID)
 public final class ForgeConfig {
 
     @Config.Comment("Target panel shown for the mob you are looking at")
